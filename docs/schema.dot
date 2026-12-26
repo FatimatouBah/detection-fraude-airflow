@@ -1,0 +1,29 @@
+digraph G {
+  rankdir=LR; fontname="Helvetica"; nodesep=0.5; ranksep=0.7;
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=12, color="#145774", fillcolor="#E8F4FF", margin="0.2,0.12"];
+  edge [fontname="Helvetica", fontsize=10, color="#4B5258"];
+
+  csv  [label="Jeu de données étiqueté\nfraudTest.csv", fillcolor="#C3FFFC"];
+  api  [label="API paiements temps réel\n(Hugging Face, 1 transaction / min)", fillcolor="#C3FFFC"];
+
+  subgraph cluster_train { label="Entraînement (une fois)"; style="dashed"; color="#145774"; fontname="Helvetica";
+    train [label="train.py\nvariables + HistGradientBoosting\nseuil choisi sur validation"];
+    mlflow [label="MLflow\nparamètres, métriques,\nmodèle", fillcolor="#3FDAD2"];
+    model [label="model.joblib\n(modèle + seuil)"];
+  }
+  subgraph cluster_af { label="Apache Airflow"; style="filled"; fillcolor="#F5FAFF"; color="#145774"; fontname="Helvetica";
+    e [label="1. Extraire\nappel de l'API"];
+    p [label="2. Prédire\nprobabilité de fraude"];
+    s [label="3. Stocker\ninsertion sans doublon"];
+    n [label="4. Notifier\nune alerte par fraude"];
+    d [label="DAG quotidien 7 h\nrapport de la veille"];
+    e -> p -> s -> n;
+  }
+  pg [label="PostgreSQL\ntable transactions", shape=cylinder, fillcolor="#3FDAD2"];
+  mail [label="E-mail (Gmail SMTP)", fillcolor="#FFE9B0", color="#9A6B00"];
+
+  csv -> train; train -> mlflow [label="suivi"]; train -> model; model -> p [label="chargé"];
+  api -> e [label="chaque minute"];
+  s -> pg; pg -> n [label="fraudes non\nnotifiées", style=dashed]; pg -> d [label="requête"];
+  n -> mail [label="alerte"]; d -> mail [label="rapport"];
+}
